@@ -400,7 +400,17 @@ class Game {
       this.mx = t.clientX - r.left;
       this.my = t.clientY - r.top;
     }, { passive: false });
+    this.canvas.addEventListener('touchend', e => {
+      e.preventDefault();
+      const W = this.canvas.width;
+      if (this.mx >= W - 70 && this.mx <= W - 16 && this.my >= 48 && this.my <= 76) {
+        if (this.state === 'playing' || this.state === 'paused') { this._togglePause(); return; }
+      }
+      if (this.state !== 'playing') return;
+      this._fire(this.mx, this.my);
+    }, { passive: false });
     this.canvas.addEventListener('click', e => {
+      if (this.isMobile) return;
       const r = this.canvas.getBoundingClientRect();
       const cx = e.clientX - r.left, cy = e.clientY - r.top;
       const W = this.canvas.width;
@@ -408,7 +418,7 @@ class Game {
         if (this.state === 'playing' || this.state === 'paused') { this._togglePause(); return; }
       }
       if (this.state !== 'playing') return;
-      if (!this.isMobile) this._fire(cx, cy);
+      this._fire(cx, cy);
     });
     document.addEventListener('keydown', e => {
       this.keys[e.key] = true;
@@ -506,20 +516,6 @@ class Game {
     this.player.update(this.mx, this.my);
     if (this.invTimer > 0) this.invTimer--;
 
-    // Auto-fire on mobile
-    if (this.isMobile && this.enemies.length > 0) {
-      this.autoFireTimer++;
-      if (this.autoFireTimer >= 20) {
-        this.autoFireTimer = 0;
-        let nearest = null, minD = Infinity;
-        for (const e of this.enemies) {
-          const dx = e.x - this.player.x, dy = e.y - this.player.y;
-          const d = dx * dx + dy * dy;
-          if (d < minD) { minD = d; nearest = e; }
-        }
-        if (nearest) this._fire(nearest.x, nearest.y);
-      }
-    }
 
 
     // Spawn
@@ -674,7 +670,6 @@ class Game {
   }
 
   _drawCrosshair(ctx) {
-    if (this.isMobile) return;
     const x = this.mx, y = this.my;
     const s = 13, g = 5;
     ctx.save();
