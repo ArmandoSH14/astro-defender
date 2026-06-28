@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ASTRO DEFENDER</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Menu Screen -->
+  <div id="menuScreen" class="screen">
+    <div class="title-wrap">
+      <div class="game-title">ASTRO</div>
+      <div class="game-title accent">DEFENDER</div>
+    </div>
+    <p class="subtitle">MOUSE TO MOVE &bull; CLICK TO SHOOT</p>
+    <p class="best-label">BEST SCORE: <span id="menuBestScore">0</span></p>
+    <button id="playBtn" class="retro-btn">&#9654; PLAY</button>
+    <p class="hint">Survive 3 waves of alien attacks!</p>
+  </div>
+
+  <!-- Level Complete Screen -->
+  <div id="levelCompleteScreen" class="screen" style="display:none">
+    <div class="screen-title green">LEVEL<br>COMPLETE!</div>
+    <p class="score-line">SCORE &nbsp;<span id="lcScore">0</span></p>
+    <button id="nextLevelBtn" class="retro-btn green-btn">NEXT WAVE &rarr;</button>
+  </div>
+
+  <!-- Game Over / Win Screen -->
+  <div id="gameOverScreen" class="screen" style="display:none">
+    <div id="gameOverTitle" class="screen-title">GAME OVER</div>
+    <p class="score-line">SCORE &nbsp;<span id="finalScore">0</span></p>
+    <p class="score-line dim">BEST &nbsp;&nbsp;<span id="bestScoreGO">0</span></p>
+    <button id="retryBtn" class="retro-btn">&#8635; RETRY</button>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
