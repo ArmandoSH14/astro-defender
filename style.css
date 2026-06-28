@@ -11,6 +11,8 @@ html, body {
   background: #0a0a1a;
   font-family: 'Press Start 2P', 'Courier New', monospace;
   cursor: crosshair;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 /* CRT scanline overlay */
@@ -35,6 +37,7 @@ body::after {
   left: 0;
   display: block;
   cursor: none;
+  touch-action: none;
 }
 
 /* ── Screens ─────────────────────────────────────── */

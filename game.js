@@ -265,8 +265,8 @@ class Player {
     this.bobTick = 0;
   }
   update(mx, my) {
-    this.x += (mx - this.x) * 0.07;
-    this.y += (my - this.y) * 0.07;
+    this.x += (mx - this.x) * 0.04;
+    this.y += (my - this.y) * 0.04;
     this.bobTick += 0.04;
     if (this.shootFlash > 0) this.shootFlash--;
     if (this.hitFlash > 0) this.hitFlash--;
@@ -349,6 +349,8 @@ class Game {
 
     this.state = 'menu';
     this.keys = {};
+    this.isMobile = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+    this.autoFireTimer = 0;
     this.mx = this.canvas.width / 2;
     this.my = this.canvas.height / 2;
 
@@ -384,6 +386,20 @@ class Game {
       this.mx = e.clientX - r.left;
       this.my = e.clientY - r.top;
     });
+    this.canvas.addEventListener('touchstart', e => {
+      e.preventDefault();
+      const r = this.canvas.getBoundingClientRect();
+      const t = e.touches[0];
+      this.mx = t.clientX - r.left;
+      this.my = t.clientY - r.top;
+    }, { passive: false });
+    this.canvas.addEventListener('touchmove', e => {
+      e.preventDefault();
+      const r = this.canvas.getBoundingClientRect();
+      const t = e.touches[0];
+      this.mx = t.clientX - r.left;
+      this.my = t.clientY - r.top;
+    }, { passive: false });
     this.canvas.addEventListener('click', e => {
       const r = this.canvas.getBoundingClientRect();
       const cx = e.clientX - r.left, cy = e.clientY - r.top;
@@ -392,7 +408,7 @@ class Game {
         if (this.state === 'playing' || this.state === 'paused') { this._togglePause(); return; }
       }
       if (this.state !== 'playing') return;
-      this._fire(cx, cy);
+      if (!this.isMobile) this._fire(cx, cy);
     });
     document.addEventListener('keydown', e => {
       this.keys[e.key] = true;
@@ -435,7 +451,7 @@ class Game {
 
   _initLevel() {
     this.bullets = []; this.enemies = []; this.particles = []; this.shockwaves = [];
-    this.spawnTimer = 0; this.spawnedCount = 0; this.invTimer = 60;
+    this.spawnTimer = 0; this.spawnedCount = 0; this.invTimer = 60; this.autoFireTimer = 0;
     const cx = this.canvas.width / 2, cy = this.canvas.height / 2;
     this.player = new Player(cx, cy);
   }
@@ -489,6 +505,21 @@ class Game {
 
     this.player.update(this.mx, this.my);
     if (this.invTimer > 0) this.invTimer--;
+
+    // Auto-fire on mobile
+    if (this.isMobile && this.enemies.length > 0) {
+      this.autoFireTimer++;
+      if (this.autoFireTimer >= 20) {
+        this.autoFireTimer = 0;
+        let nearest = null, minD = Infinity;
+        for (const e of this.enemies) {
+          const dx = e.x - this.player.x, dy = e.y - this.player.y;
+          const d = dx * dx + dy * dy;
+          if (d < minD) { minD = d; nearest = e; }
+        }
+        if (nearest) this._fire(nearest.x, nearest.y);
+      }
+    }
 
     // Spawn
     if (this.spawnedCount < cfg.total) {
@@ -642,6 +673,7 @@ class Game {
   }
 
   _drawCrosshair(ctx) {
+    if (this.isMobile) return;
     const x = this.mx, y = this.my;
     const s = 13, g = 5;
     ctx.save();
