@@ -72,22 +72,45 @@ class Bullet {
     this.x += this.dx; this.y += this.dy;
   }
   draw(ctx) {
+    const angle = Math.atan2(this.dy, this.dx);
+    // Trail
     for (let i = 0; i < this.trail.length; i++) {
       const t = this.trail[i];
-      const a = (i / this.trail.length) * 0.45;
-      const sz = (i / this.trail.length) * 6;
+      const a = (i / this.trail.length) * 0.3;
       ctx.globalAlpha = a;
-      ctx.fillStyle = '#ffe066';
-      ctx.fillRect(t.x - sz / 2, t.y - sz / 2, sz, sz);
+      ctx.save();
+      ctx.translate(t.x, t.y);
+      ctx.rotate(angle);
+      ctx.fillStyle = '#00aa44';
+      ctx.fillRect(-5, -2, 10, 4);
+      ctx.restore();
     }
     ctx.globalAlpha = 1;
-    ctx.shadowColor = '#ffff00';
+    // Bill
+    ctx.save();
+    ctx.translate(this.x, this.y);
+    ctx.rotate(angle);
+    ctx.shadowColor = '#00ff66';
     ctx.shadowBlur = 10;
+    // Body
+    ctx.fillStyle = '#005c1e';
+    ctx.fillRect(-10, -5, 20, 10);
+    ctx.fillStyle = '#00893a';
+    ctx.fillRect(-8, -3, 16, 6);
+    // Border
+    ctx.fillStyle = '#00ff66';
+    ctx.fillRect(-10, -5, 20, 1);
+    ctx.fillRect(-10, 4, 20, 1);
+    ctx.fillRect(-10, -5, 1, 10);
+    ctx.fillRect(9, -5, 1, 10);
+    // $ sign (pixel)
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(this.x - 3, this.y - 3, 6, 6);
-    ctx.fillStyle = '#ffff00';
-    ctx.fillRect(this.x - 2, this.y - 2, 4, 4);
+    ctx.fillRect(-1, -3, 2, 7);
+    ctx.fillRect(-3, -3, 6, 1);
+    ctx.fillRect(-3, -1, 6, 1);
+    ctx.fillRect(-3, 1, 6, 1);
     ctx.shadowBlur = 0;
+    ctx.restore();
   }
   outOfBounds(w, h) {
     return this.x < -20 || this.x > w + 20 || this.y < -20 || this.y > h + 20;
@@ -241,12 +264,9 @@ class Player {
     this.hitFlash = 0;
     this.bobTick = 0;
   }
-  update(keys, W, H) {
-    const spd = 4;
-    if (keys['w'] || keys['W'] || keys['ArrowUp'])    this.y = Math.max(50, this.y - spd);
-    if (keys['s'] || keys['S'] || keys['ArrowDown'])  this.y = Math.min(H - 50, this.y + spd);
-    if (keys['a'] || keys['A'] || keys['ArrowLeft'])  this.x = Math.max(40, this.x - spd);
-    if (keys['d'] || keys['D'] || keys['ArrowRight']) this.x = Math.min(W - 40, this.x + spd);
+  update(mx, my) {
+    this.x += (mx - this.x) * 0.07;
+    this.y += (my - this.y) * 0.07;
     this.bobTick += 0.04;
     if (this.shootFlash > 0) this.shootFlash--;
     if (this.hitFlash > 0) this.hitFlash--;
@@ -346,6 +366,7 @@ class Game {
     this.spawnTimer = 0;
     this.spawnedCount = 0;
     this.invTimer = 0;
+    this.shockwaves = [];
 
     this._bindInput();
     requestAnimationFrame(() => this._loop());
@@ -367,7 +388,7 @@ class Game {
       const r = this.canvas.getBoundingClientRect();
       const cx = e.clientX - r.left, cy = e.clientY - r.top;
       const W = this.canvas.width;
-      if (cx >= W - 76 && cx <= W - 16 && cy >= 14 && cy <= 50) {
+      if (cx >= W - 70 && cx <= W - 16 && cy >= 48 && cy <= 76) {
         if (this.state === 'playing' || this.state === 'paused') { this._togglePause(); return; }
       }
       if (this.state !== 'playing') return;
@@ -375,8 +396,9 @@ class Game {
     });
     document.addEventListener('keydown', e => {
       this.keys[e.key] = true;
-      if ((e.key === 'p' || e.key === 'P' || e.key === 'Escape') &&
+      if ((e.key === 'Escape' || e.key === ' ') &&
           (this.state === 'playing' || this.state === 'paused')) {
+        e.preventDefault();
         this._togglePause();
       }
     });
@@ -412,7 +434,7 @@ class Game {
   }
 
   _initLevel() {
-    this.bullets = []; this.enemies = []; this.particles = [];
+    this.bullets = []; this.enemies = []; this.particles = []; this.shockwaves = [];
     this.spawnTimer = 0; this.spawnedCount = 0; this.invTimer = 60;
     const cx = this.canvas.width / 2, cy = this.canvas.height / 2;
     this.player = new Player(cx, cy);
@@ -452,8 +474,10 @@ class Game {
   }
 
   _explode(x, y, color) {
-    this._burst(x, y, color, 16, 5);
-    this._burst(x, y, '#ffffff', 6, 3);
+    this._burst(x, y, color, 22, 6);
+    this._burst(x, y, '#ffff00', 10, 4);
+    this._burst(x, y, '#ffffff', 8, 3);
+    this.shockwaves.push({ x, y, r: 4, maxR: 60, life: 18, maxLife: 18, color });
   }
 
   _update() {
@@ -463,7 +487,7 @@ class Game {
     const cfg = LEVELS[this.level];
     const W = this.canvas.width, H = this.canvas.height;
 
-    this.player.update(this.keys, W, H);
+    this.player.update(this.mx, this.my);
     if (this.invTimer > 0) this.invTimer--;
 
     // Spawn
@@ -482,6 +506,10 @@ class Game {
     // Update particles
     this.particles = this.particles.filter(p => p.life > 0);
     for (const p of this.particles) p.update();
+
+    // Update shockwaves
+    this.shockwaves = this.shockwaves.filter(s => s.life > 0);
+    for (const s of this.shockwaves) { s.r = s.maxR * (1 - s.life / s.maxLife); s.life--; }
 
     // Bullet ↔ Enemy
     const deadBullets = new Set();
@@ -540,7 +568,7 @@ class Game {
       localStorage.setItem('bestScore', this.bestScore);
     }
     this.state = 'game_over';
-    document.getElementById('gameOverTitle').textContent = won ? 'YOU WIN!' : 'GAME OVER';
+    document.getElementById('gameOverTitle').textContent = won ? 'eres casi tan bueno como yo' : 'GAME OVER';
     document.getElementById('gameOverTitle').style.color = won ? '#00ff88' : '#ffff00';
     document.getElementById('finalScore').textContent = this.score;
     document.getElementById('bestScoreGO').textContent = this.bestScore;
@@ -563,15 +591,6 @@ class Game {
     ctx.textAlign = 'center';
     ctx.fillText('WAVE ' + (this.level + 1) + '/3', W / 2, 38);
 
-    // Enemies remaining
-    const cfg = LEVELS[this.level];
-    const remaining = (cfg.total - this.spawnedCount) + this.enemies.length;
-    ctx.fillStyle = '#556677';
-    ctx.shadowBlur = 0;
-    ctx.font = '9px "Press Start 2P"';
-    ctx.textAlign = 'left';
-    ctx.fillText('ENEMIES: ' + Math.max(0, remaining), 20, 58);
-
     // Lives (pixel hearts)
     ctx.shadowBlur = 0;
     for (let i = 0; i < 3; i++) {
@@ -584,18 +603,18 @@ class Game {
     }
     ctx.shadowBlur = 0;
 
-    // Pause button top-right
+    // Pause button — below hearts
     ctx.fillStyle = 'rgba(0,20,40,0.75)';
-    ctx.fillRect(W - 76, 14, 60, 36);
+    ctx.fillRect(W - 70, 48, 54, 28);
     ctx.strokeStyle = '#00e5ff';
     ctx.shadowColor = '#00e5ff';
     ctx.shadowBlur = 6;
     ctx.lineWidth = 1.5;
-    ctx.strokeRect(W - 76, 14, 60, 36);
+    ctx.strokeRect(W - 70, 48, 54, 28);
     ctx.fillStyle = '#00e5ff';
-    ctx.font = '11px "Press Start 2P"';
+    ctx.font = '10px "Press Start 2P"';
     ctx.textAlign = 'center';
-    ctx.fillText('II', W - 46, 38);
+    ctx.fillText('II', W - 43, 67);
     ctx.shadowBlur = 0;
 
     // Invincibility flicker
@@ -658,6 +677,19 @@ class Game {
         for (const e of this.enemies) e.draw(ctx);
         this.player.draw(ctx);
         for (const p of this.particles) p.draw(ctx);
+        // Shockwaves
+        for (const s of this.shockwaves) {
+          ctx.save();
+          ctx.globalAlpha = (s.life / s.maxLife) * 0.75;
+          ctx.strokeStyle = s.color;
+          ctx.shadowColor = s.color;
+          ctx.shadowBlur = 14;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
         if (this.state === 'playing') { this._drawHUD(); this._drawCrosshair(ctx); }
         if (this.state === 'paused') {
           this._drawHUD();
